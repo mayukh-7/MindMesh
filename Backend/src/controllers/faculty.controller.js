@@ -1,12 +1,12 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {ApiError}from "../utils/ApiError.js"
 import {Faculty}from "../models/faculty.model.js"
-import {uploadOnCloudinary} from "../utils/cloudinary.js"
+import {uploadOnCloudinary} from "../utils/Cloudinary.js"
 import {ApiResponse} from "../utils/ApiResponse.js"
 import jwt from "jsonwebtoken"
 import mongoose from "mongoose";
 import { Note } from "../models/notes.model.js";
-
+import { Room } from "../models/room.model.js";
 const generateAccessAndRefreshToken = async(facultyId)=>{
     try {
       const faculty =  await Faculty.findById(facultyId)
@@ -80,7 +80,7 @@ const loginFaculty = asyncHandler(async(req,res)=>{
         throw new ApiError(400, "TeacherID or email is required")
     }
     const faculty =  await Faculty.findOne({
-            $or: [{studentID},{email}]
+            $or: [{TeacherID},{email}]
         })
     
         if(!faculty){
@@ -95,7 +95,7 @@ const loginFaculty = asyncHandler(async(req,res)=>{
     
        const {accessToken,refreshToken} = await generateAccessAndRefreshToken(faculty._id)
     
-       const loggedInfaculty = await faculty.findById(faculty._id).select("-password -refreshToken")
+       const loggedInfaculty = await Faculty.findById(faculty._id).select("-password -refreshToken")
     
        // this make the cookie modifiable only by the server , the client side can only see the cookie but cannot modify it.
        const options = {
@@ -213,7 +213,7 @@ const uploadNote = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No file uploaded");
   }
 
-  const { title } = req.body;
+  const { title , description, subject} = req.body;
   if (!title) {
     throw new ApiError(400, "Title is required");
   }
@@ -224,7 +224,9 @@ const uploadNote = asyncHandler(async (req, res) => {
   // Save note in MongoDB
   const note = await Note.create({
     title,
+    description,
     fileUrl: cloudinaryResponse.secure_url,
+    subject,
     uploadedBy: req.user?._id, // optional, if faculty auth exists
   });
 
@@ -233,11 +235,75 @@ const uploadNote = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, note, "Note uploaded successfully"));
 });
 
+const bookRoom = asyncHandler(async (req, res) => {
+  const { BuildingNo, RoomNo } = req.body;
+
+  if (!BuildingNo || !RoomNo) {
+    throw new ApiError(400, "Building number and room number are required");
+  }
+
+  // Check if room exists
+  let room = await Room.findOne({ BuildingNo, RoomNo });
+  if (!room) {
+    throw new ApiError(404, "Room not found");
+  }
+
+  // Check if room already booked
+  if (room.isBooked) {
+    throw new ApiError(400, "Room is already booked");
+  }
+
+  // Mark room as booked
+  room.isBooked = true;
+  room.TeacherName = req.user._id; // assuming `verifyJWT` middleware sets `req.user`
+
+ 
+
+  return res.status(200).json(
+    new ApiResponse(200, room, "Room booked successfully")
+  );
+});
+
+const cancelBooking = asyncHandler(async (req, res) => {
+  const { BuildingNo, RoomNo } = req.body;
+
+  if (!BuildingNo || !RoomNo) {
+    throw new ApiError(400, "Building number and room number are required");
+  }
+
+  // Find the room
+  const room = await Room.findOne({ BuildingNo, RoomNo });
+  if (!room) {
+    throw new ApiError(404, "Room not found");
+  }
+
+  // Check if room is actually booked
+  if (!room.isBooked) {
+    throw new ApiError(400, "Room is not currently booked");
+  }
+
+  // Ensure only the faculty who booked it can cancel
+  if (String(room.TeacherName) !== String(req.user._id)) {
+    throw new ApiError(403, "You are not allowed to cancel this booking");
+  }
+
+  // Cancel booking
+  room.isBooked = false;
+  room.TeacherName = null;
+
+  await room.save();
+
+  return res.status(200).json(
+    new ApiResponse(200, room, "Room booking cancelled successfully")
+  );
+});
 export {
     registerFaculty,
     loginFaculty,
     logoutFaculty,
     refreshAccessToken,
     changeCurrentPassword,
-    uploadNote
+    uploadNote,
+    bookRoom,
+    cancelBooking
 }

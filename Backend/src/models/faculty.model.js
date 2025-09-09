@@ -29,6 +29,10 @@ const facultySchema = new Schema({
     RoomNo:{
         type:Schema.Types.ObjectId,
         ref:"Room"
+    },
+    Notes:{
+        type:Schema.Types.ObjectId,
+        ref:"Note"
     }
 
 },{timestamps:true})

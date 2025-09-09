@@ -14,8 +14,8 @@ const uploadOnCloudinary = async (localFilePath) => {
     if (!localFilePath) return null;
 
     const response = await cloudinary.uploader.upload(localFilePath, {
-      resource_type: "raw", // "raw" is required for PDFs/docs
-      folder: "notes",      // optional: all files go in "notes" folder
+      resource_type: "raw",           // Use "raw" specifically for PDFs
+      folder: "notes",                // optional: all files go in "notes" folder
     });
 
     // remove file from local storage after upload

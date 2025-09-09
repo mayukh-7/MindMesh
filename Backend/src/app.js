@@ -17,10 +17,10 @@ app.use(cookieParser())
 
 //routes import for default cases
 import userRouter from './routes/user.routes.js'
-
-
+import facultyRouter from './routes/faculty.routes.js'
 
 //routes declaration 
 app.use("/api/v1/users", userRouter)
+app.use("/api/v1/faculty",facultyRouter)
 
 export { app }
